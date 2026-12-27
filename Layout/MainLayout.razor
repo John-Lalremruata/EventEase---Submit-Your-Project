@@ -1,0 +1,61 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject UserSessionService SessionService
+
+<div class="app-shell">
+    <header class="topbar">
+        <div class="container topbar-inner">
+            <a class="brand" href="/events">
+                <span class="brand-badge">EE</span>
+                <span>EventEase</span>
+            </a>
+
+            <nav class="nav-links" aria-label="Main navigation">
+                <NavLink href="/events" Match="NavLinkMatch.Prefix">Events</NavLink>
+                <NavLink href="/attendance" Match="NavLinkMatch.All">Attendance Tracker</NavLink>
+            </nav>
+
+            <div class="session-area">
+                @if (SessionService.IsSignedIn)
+                {
+                    <div class="session-pill" title="Active user session">
+                        <span>@SessionService.UserName (@SessionService.RegisteredEventIds.Count registered)</span>
+                        <button type="button" class="btn btn-secondary btn-sm" @onclick="SessionService.ClearSession">
+                            Sign Out
+                        </button>
+                    </div>
+                }
+                else
+                {
+                    <span class="subtitle" style="font-size: 0.85rem;">Guest Session</span>
+                }
+            </div>
+        </div>
+    </header>
+
+    <main class="main-content">
+        <div class="container">
+            @Body
+        </div>
+    </main>
+
+    <footer class="app-footer">
+        <div class="container">
+            EventEase &copy; @DateTime.Now.Year &mdash; Built with Blazor WebAssembly &amp; Microsoft Copilot
+        </div>
+    </footer>
+</div>
+
+@code {
+    protected override void OnInitialized()
+    {
+        SessionService.OnSessionChanged += HandleSessionChanged;
+    }
+
+    private void HandleSessionChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        SessionService.OnSessionChanged -= HandleSessionChanged;
+    }
+}

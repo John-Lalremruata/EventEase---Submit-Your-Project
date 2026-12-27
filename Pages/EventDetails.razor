@@ -1,0 +1,72 @@
+@page "/events/{Id:int}"
+@inject EventService EventService
+@inject UserSessionService SessionService
+
+<PageTitle>@(_event?.Name ?? "Event Not Found") - EventEase</PageTitle>
+
+@if (_event is null)
+{
+    <section class="empty-state" role="alert">
+        <h1>Event Not Found</h1>
+        <p class="subtitle">No event with ID <strong>@Id</strong> exists. Please choose an event from the main catalog.</p>
+        <a class="btn btn-primary" href="/events">Back to Events</a>
+    </section>
+}
+else
+{
+    var registeredSeats = EventService.GetRegisteredSeatCount(_event.Id);
+    var remainingSeats = Math.Max(0, _event.Capacity - registeredSeats);
+    var alreadyRegistered = SessionService.HasRegisteredFor(_event.Id);
+
+    <div class="page-header">
+        <div>
+            <span class="badge">@_event.Category</span>
+            <h1 style="margin-top: 0.45rem;">@_event.Name</h1>
+        </div>
+        <a class="btn btn-secondary" href="/events">&larr; Back to Events</a>
+    </div>
+
+    <article class="card">
+        <ul class="meta-list">
+            <li><strong>Date:</strong> @_event.Date.ToString("dddd, MMMM dd, yyyy")</li>
+            <li><strong>Location:</strong> @_event.Location</li>
+            <li><strong>Capacity:</strong> @_event.Capacity seats (@remainingSeats remaining)</li>
+        </ul>
+
+        <p>@_event.Description</p>
+
+        @if (alreadyRegistered)
+        {
+            <div class="alert alert-success" role="status">
+                You are registered for this event under <strong>@SessionService.UserEmail</strong>.
+            </div>
+        }
+
+        <div class="card-actions">
+            @if (remainingSeats > 0)
+            {
+                <a class="btn btn-primary" href="@($"/events/{_event.Id}/register")">
+                    @(alreadyRegistered ? "Register Another Guest" : "Register for Event")
+                </a>
+            }
+            else
+            {
+                <span class="alert alert-danger" style="margin: 0;">This event is currently sold out.</span>
+            }
+            <a class="btn btn-secondary" href="/attendance">View Attendance Tracker</a>
+        </div>
+    </article>
+}
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    private EventItem? _event;
+
+    protected override void OnParametersSet()
+    {
+        // Safely resolve event on every route parameter update to prevent routing/null errors
+        _event = EventService.GetEventById(Id);
+    }
+}

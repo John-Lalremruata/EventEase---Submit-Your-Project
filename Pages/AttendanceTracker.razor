@@ -1,0 +1,127 @@
+@page "/attendance"
+@implements IDisposable
+@inject EventService EventService
+
+<PageTitle>Attendance Tracker - EventEase</PageTitle>
+
+<div class="page-header">
+    <div>
+        <h1>Attendance Tracker</h1>
+        <p class="subtitle">Monitor registrations and check in attendees in real time across all EventEase events.</p>
+    </div>
+    <a class="btn btn-primary" href="/events">Back to Events</a>
+</div>
+
+<div class="toolbar">
+    <select class="select" @bind="_selectedEventId" aria-label="Filter attendance by event">
+        <option value="0">All Events</option>
+        @foreach (var ev in EventService.GetEvents())
+        {
+            <option @key="ev.Id" value="@ev.Id">@ev.Name (@ev.Date.ToString("MMM dd"))</option>
+        }
+    </select>
+</div>
+
+@{
+    var attendees = EventService.GetAttendees(_selectedEventId == 0 ? null : _selectedEventId);
+    var totalRegistrations = attendees.Count;
+    var totalSeats = attendees.Sum(a => a.TicketCount);
+    var checkedInCount = attendees.Count(a => a.IsCheckedIn);
+    var attendanceRate = totalRegistrations == 0 ? 0 : (int)Math.Round((double)checkedInCount / totalRegistrations * 100);
+}
+
+<section class="stats-grid" aria-label="Attendance summary metrics">
+    <div class="stat-card">
+        <div class="stat-label">Registrations</div>
+        <div class="stat-value">@totalRegistrations</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Total Seats Reserved</div>
+        <div class="stat-value">@totalSeats</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Checked In</div>
+        <div class="stat-value">@checkedInCount</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Attendance Rate</div>
+        <div class="stat-value">@attendanceRate%</div>
+    </div>
+</section>
+
+@if (attendees.Count == 0)
+{
+    <section class="empty-state">
+        <h2>No attendees registered yet</h2>
+        <p class="subtitle">Register for an event to see live attendance records here.</p>
+        <a class="btn btn-primary" href="/events">Browse Events</a>
+    </section>
+}
+else
+{
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Attendee</th>
+                    <th>Email</th>
+                    <th>Event</th>
+                    <th>Tickets</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var record in attendees)
+                {
+                    <tr @key="record.RegistrationId">
+                        <td><strong>@record.FullName</strong></td>
+                        <td>@record.Email</td>
+                        <td>@record.EventName</td>
+                        <td>@record.TicketCount</td>
+                        <td>
+                            @if (record.IsCheckedIn)
+                            {
+                                <span class="badge badge-success">
+                                    Checked In @(record.CheckedInAt?.ToString("HH:mm") ?? "")
+                                </span>
+                            }
+                            else
+                            {
+                                <span class="badge">Registered</span>
+                            }
+                        </td>
+                        <td>
+                            <button type="button"
+                                    class="btn btn-sm @(record.IsCheckedIn ? "btn-secondary" : "btn-success")"
+                                    @onclick="() => ToggleCheckIn(record.RegistrationId)">
+                                @(record.IsCheckedIn ? "Undo Check-In" : "Check In")
+                            </button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    private int _selectedEventId = 0;
+
+    protected override void OnInitialized()
+    {
+        EventService.OnChange += HandleStateChanged;
+    }
+
+    private void ToggleCheckIn(Guid registrationId)
+    {
+        EventService.ToggleCheckIn(registrationId);
+    }
+
+    private void HandleStateChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        EventService.OnChange -= HandleStateChanged;
+    }
+}

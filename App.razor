@@ -1,0 +1,16 @@
+<Router AppAssembly="@typeof(App).Assembly">
+    <Found Context="routeData">
+        <RouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)" />
+        <FocusOnNavigate RouteData="@routeData" Selector="h1" />
+    </Found>
+    <NotFound>
+        <PageTitle>Page Not Found - EventEase</PageTitle>
+        <LayoutView Layout="@typeof(MainLayout)">
+            <section class="empty-state" role="alert">
+                <h1>404 - Page Not Found</h1>
+                <p>The event or page you requested could not be found. It may have been moved or removed.</p>
+                <a class="btn btn-primary" href="/events">Return to All Events</a>
+            </section>
+        </LayoutView>
+    </NotFound>
+</Router>

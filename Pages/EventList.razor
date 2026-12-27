@@ -1,0 +1,101 @@
+@page "/"
+@page "/events"
+@implements IDisposable
+@inject EventService EventService
+@inject UserSessionService SessionService
+
+<PageTitle>Events - EventEase</PageTitle>
+
+<div class="page-header">
+    <div>
+        <h1>Upcoming Events</h1>
+        <p class="subtitle">Browse corporate summits, workshops, and social gatherings. Use Quick Edit on any card to test two-way data binding.</p>
+    </div>
+    <a class="btn btn-secondary" href="/attendance">Open Attendance Tracker</a>
+</div>
+
+<div class="toolbar" role="search" aria-label="Filter events">
+    <input class="input search-input"
+           type="search"
+           placeholder="Search by event name or location..."
+           @bind="_searchTerm"
+           @bind:event="oninput"
+           aria-label="Search events" />
+
+    <select class="select" @bind="_selectedCategory" aria-label="Filter by category">
+        <option value="All">All Categories</option>
+        <option value="Corporate">Corporate</option>
+        <option value="Workshop">Workshop</option>
+        <option value="Conference">Conference</option>
+        <option value="Social">Social</option>
+    </select>
+</div>
+
+@if (!string.IsNullOrEmpty(_statusBanner))
+{
+    <div class="alert alert-success" role="status">@_statusBanner</div>
+}
+
+@if (FilteredEvents.Count == 0)
+{
+    <section class="empty-state">
+        <h2>No matching events found</h2>
+        <p class="subtitle">Try clearing your search filter or choosing a different category.</p>
+        <button type="button" class="btn btn-primary" @onclick="ResetFilters">Reset Filters</button>
+    </section>
+}
+else
+{
+    <div class="event-grid">
+        <Virtualize Items="@FilteredEvents" Context="ev">
+            <EventCard @key="ev.Id"
+                       Event="ev"
+                       RegisteredSeats="EventService.GetRegisteredSeatCount(ev.Id)"
+                       IsUserRegistered="SessionService.HasRegisteredFor(ev.Id)"
+                       OnEventUpdated="HandleEventUpdated" />
+        </Virtualize>
+    </div>
+}
+
+@code {
+    private string _searchTerm = string.Empty;
+    private string _selectedCategory = "All";
+    private string? _statusBanner;
+
+    private List<EventItem> FilteredEvents => EventService.GetEvents()
+        .Where(e =>
+            (_selectedCategory == "All" || e.Category.Equals(_selectedCategory, StringComparison.OrdinalIgnoreCase)) &&
+            (string.IsNullOrWhiteSpace(_searchTerm) ||
+             e.Name.Contains(_searchTerm, StringComparison.OrdinalIgnoreCase) ||
+             e.Location.Contains(_searchTerm, StringComparison.OrdinalIgnoreCase)))
+        .OrderBy(e => e.Date)
+        .ToList();
+
+    protected override void OnInitialized()
+    {
+        EventService.OnChange += HandleStateChanged;
+        SessionService.OnSessionChanged += HandleStateChanged;
+    }
+
+    private void HandleEventUpdated(EventItem updatedEvent)
+    {
+        if (EventService.UpdateEvent(updatedEvent))
+        {
+            _statusBanner = $"Saved updates to \"{updatedEvent.Name}\".";
+        }
+    }
+
+    private void ResetFilters()
+    {
+        _searchTerm = string.Empty;
+        _selectedCategory = "All";
+    }
+
+    private void HandleStateChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        EventService.OnChange -= HandleStateChanged;
+        SessionService.OnSessionChanged -= HandleStateChanged;
+    }
+}

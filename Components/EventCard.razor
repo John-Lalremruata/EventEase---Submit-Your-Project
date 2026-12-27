@@ -1,0 +1,142 @@
+@*
+    EventCard.razor
+    Foundational EventEase component displaying Event Name, Date, Location, Category,
+    and seat availability, with two-way data binding (@bind) and inline input validation.
+*@
+
+<article class="card" aria-label="@($"Event card for {Event.Name}")">
+    <div class="card-top">
+        <span class="badge">@Event.Category</span>
+        @if (IsUserRegistered)
+        {
+            <span class="badge badge-success">Registered</span>
+        }
+    </div>
+
+    @if (_isEditing)
+    {
+        <div class="edit-panel">
+            <div class="field-group">
+                <label for="@($"edit-name-{Event.Id}")">Event Name</label>
+                <input id="@($"edit-name-{Event.Id}")"
+                       class="input"
+                       @bind="_draftName"
+                       @bind:event="oninput"
+                       placeholder="Enter event name" />
+            </div>
+
+            <div class="field-group">
+                <label for="@($"edit-date-{Event.Id}")">Event Date</label>
+                <input id="@($"edit-date-{Event.Id}")"
+                       type="date"
+                       class="input"
+                       @bind="_draftDate" />
+            </div>
+
+            <div class="field-group">
+                <label for="@($"edit-location-{Event.Id}")">Location</label>
+                <input id="@($"edit-location-{Event.Id}")"
+                       class="input"
+                       @bind="_draftLocation"
+                       @bind:event="oninput"
+                       placeholder="Enter venue or city" />
+            </div>
+
+            @if (!string.IsNullOrEmpty(_validationError))
+            {
+                <div class="validation-message" role="alert">@_validationError</div>
+            }
+
+            <div class="card-actions">
+                <button type="button" class="btn btn-primary btn-sm" @onclick="SaveChanges">Save</button>
+                <button type="button" class="btn btn-secondary btn-sm" @onclick="CancelEdit">Cancel</button>
+            </div>
+        </div>
+    }
+    else
+    {
+        <h2>@Event.Name</h2>
+
+        <ul class="meta-list">
+            <li><strong>Date:</strong> @Event.Date.ToString("MMMM dd, yyyy")</li>
+            <li><strong>Location:</strong> @Event.Location</li>
+            <li><strong>Seats:</strong> @RegisteredSeats / @Event.Capacity filled</li>
+        </ul>
+
+        <p class="subtitle">@Event.Description</p>
+
+        <div class="card-actions">
+            <a class="btn btn-primary btn-sm" href="@($"/events/{Event.Id}")">View Details</a>
+            <a class="btn btn-secondary btn-sm" href="@($"/events/{Event.Id}/register")">Register</a>
+            <button type="button" class="btn btn-secondary btn-sm" @onclick="BeginEdit">Quick Edit</button>
+        </div>
+    }
+</article>
+
+@code {
+    [Parameter, EditorRequired]
+    public EventItem Event { get; set; } = default!;
+
+    [Parameter]
+    public int RegisteredSeats { get; set; }
+
+    [Parameter]
+    public bool IsUserRegistered { get; set; }
+
+    [Parameter]
+    public EventCallback<EventItem> OnEventUpdated { get; set; }
+
+    private bool _isEditing;
+    private string _draftName = string.Empty;
+    private DateTime _draftDate;
+    private string _draftLocation = string.Empty;
+    private string? _validationError;
+
+    private void BeginEdit()
+    {
+        _draftName = Event.Name;
+        _draftDate = Event.Date;
+        _draftLocation = Event.Location;
+        _validationError = null;
+        _isEditing = true;
+    }
+
+    private void CancelEdit()
+    {
+        _validationError = null;
+        _isEditing = false;
+    }
+
+    private async Task SaveChanges()
+    {
+        if (string.IsNullOrWhiteSpace(_draftName) || _draftName.Trim().Length < 3)
+        {
+            _validationError = "Event name must be at least 3 characters.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(_draftLocation) || _draftLocation.Trim().Length < 2)
+        {
+            _validationError = "Event location is required.";
+            return;
+        }
+
+        if (_draftDate < DateTime.Today)
+        {
+            _validationError = "Event date cannot be in the past.";
+            return;
+        }
+
+        Event.Name = _draftName.Trim();
+        Event.Date = _draftDate;
+        Event.Location = _draftLocation.Trim();
+
+        _validationError = null;
+        _isEditing = false;
+
+        if (OnEventUpdated.HasDelegate)
+        {
+            await OnEventUpdated.InvokeAsync(Event);
+        }
+    }
+}
